@@ -1,22 +1,35 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: 3D Escape Game Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication and user management
+  - name: friends
+    description: Friend system
+  - name: battlepass
+    description: Season/Battle pass
+  - name: rank
+    description: Ranking and leaderboard
+  - name: shop
+    description: Shop and inventory
+  - name: levels
+    description: User-created levels
+  - name: sessions
+    description: Game session tracking
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +37,1120 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── Auth ──────────────────────────────────────────────────────────────────
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user with a unique nickname
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "409":
+          description: Nickname already taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with nickname and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout current user
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me/stats:
+    get:
+      operationId: getMyStats
+      tags: [auth]
+      summary: Get current user game stats summary
+      responses:
+        "200":
+          description: User stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStats"
+
+  # ── Friends ───────────────────────────────────────────────────────────────
+  /friends:
+    get:
+      operationId: getFriends
+      tags: [friends]
+      summary: List all friends (accepted)
+      responses:
+        "200":
+          description: Friends list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FriendEntry"
+
+  /friends/requests:
+    get:
+      operationId: getFriendRequests
+      tags: [friends]
+      summary: List pending friend requests (incoming)
+      responses:
+        "200":
+          description: Pending requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FriendEntry"
+
+  /friends/send:
+    post:
+      operationId: sendFriendRequest
+      tags: [friends]
+      summary: Send a friend request by nickname
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FriendRequestInput"
+      responses:
+        "201":
+          description: Request sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /friends/accept:
+    post:
+      operationId: acceptFriendRequest
+      tags: [friends]
+      summary: Accept a friend request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FriendActionInput"
+      responses:
+        "200":
+          description: Friend request accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /friends/reject:
+    post:
+      operationId: rejectFriendRequest
+      tags: [friends]
+      summary: Reject a friend request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FriendActionInput"
+      responses:
+        "200":
+          description: Friend request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /friends/{friendId}:
+    delete:
+      operationId: removeFriend
+      tags: [friends]
+      summary: Remove a friend
+      parameters:
+        - name: friendId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Friend removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /friends/met:
+    get:
+      operationId: getMetPlayers
+      tags: [friends]
+      summary: Get players I met in recent games
+      responses:
+        "200":
+          description: Recently met players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MetPlayer"
+
+  # ── Battle Pass ───────────────────────────────────────────────────────────
+  /battlepass/current:
+    get:
+      operationId: getBattlePassCurrent
+      tags: [battlepass]
+      summary: Get current season pass info and user progress
+      responses:
+        "200":
+          description: Battle pass info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BattlePassStatus"
+
+  /battlepass/tiers:
+    get:
+      operationId: getBattlePassTiers
+      tags: [battlepass]
+      summary: Get all battle pass tier rewards
+      responses:
+        "200":
+          description: All tiers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BattlePassTier"
+
+  /battlepass/upgrade:
+    post:
+      operationId: upgradeBattlePass
+      tags: [battlepass]
+      summary: Upgrade to premium battle pass (costs coins)
+      responses:
+        "200":
+          description: Upgraded to premium
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BattlePassStatus"
+        "402":
+          description: Insufficient coins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /battlepass/claim/{tier}:
+    post:
+      operationId: claimBattlePassReward
+      tags: [battlepass]
+      summary: Claim a battle pass tier reward
+      parameters:
+        - name: tier
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reward claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResult"
+        "400":
+          description: Not eligible or already claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ── Rank ──────────────────────────────────────────────────────────────────
+  /rank/leaderboard:
+    get:
+      operationId: getLeaderboard
+      tags: [rank]
+      summary: Get global ranked leaderboard (top 100)
+      responses:
+        "200":
+          description: Leaderboard
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LeaderboardEntry"
+
+  /rank/me:
+    get:
+      operationId: getMyRank
+      tags: [rank]
+      summary: Get current user rank info and history
+      responses:
+        "200":
+          description: Rank info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RankInfo"
+
+  /rank/match:
+    post:
+      operationId: submitRankMatch
+      tags: [rank]
+      summary: Submit ranked match result (vs AI or human)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchResultInput"
+      responses:
+        "200":
+          description: Points updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchResult"
+
+  /rank/history:
+    get:
+      operationId: getMatchHistory
+      tags: [rank]
+      summary: Get recent match history for current user
+      responses:
+        "200":
+          description: Match history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MatchHistoryEntry"
+
+  # ── Shop / Inventory ──────────────────────────────────────────────────────
+  /shop/items:
+    get:
+      operationId: getShopItems
+      tags: [shop]
+      summary: Get all available shop items (skins, maps)
+      responses:
+        "200":
+          description: Shop items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShopItem"
+
+  /shop/buy:
+    post:
+      operationId: buyShopItem
+      tags: [shop]
+      summary: Buy a shop item with coins
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuyInput"
+      responses:
+        "200":
+          description: Item purchased
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "402":
+          description: Insufficient coins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /shop/inventory:
+    get:
+      operationId: getInventory
+      tags: [shop]
+      summary: Get current user's owned items and equipped selections
+      responses:
+        "200":
+          description: Inventory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inventory"
+
+  /shop/equip:
+    post:
+      operationId: equipItem
+      tags: [shop]
+      summary: Equip an owned item (skin or map)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EquipInput"
+      responses:
+        "200":
+          description: Item equipped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /shop/open-box:
+    post:
+      operationId: openBox
+      tags: [shop]
+      summary: Open a loot box from inventory
+      responses:
+        "200":
+          description: Box opened, item revealed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoxOpenResult"
+        "400":
+          description: No boxes available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # ── Levels ────────────────────────────────────────────────────────────────
+  /levels:
+    get:
+      operationId: getLevels
+      tags: [levels]
+      summary: List user-created levels (all public + mine)
+      responses:
+        "200":
+          description: Levels list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Level"
+    post:
+      operationId: createLevel
+      tags: [levels]
+      summary: Create a new custom level
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LevelInput"
+      responses:
+        "201":
+          description: Level created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Level"
+
+  /levels/featured:
+    get:
+      operationId: getFeaturedLevels
+      tags: [levels]
+      summary: Get featured/top-rated community levels
+      responses:
+        "200":
+          description: Featured levels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Level"
+
+  /levels/mine:
+    get:
+      operationId: getMyLevels
+      tags: [levels]
+      summary: Get levels created by current user
+      responses:
+        "200":
+          description: My levels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Level"
+
+  /levels/{id}:
+    get:
+      operationId: getLevel
+      tags: [levels]
+      summary: Get a specific level by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Level detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Level"
+    put:
+      operationId: updateLevel
+      tags: [levels]
+      summary: Update a custom level (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LevelUpdate"
+      responses:
+        "200":
+          description: Level updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Level"
+    delete:
+      operationId: deleteLevel
+      tags: [levels]
+      summary: Delete a custom level (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Level deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /levels/{id}/rate:
+    post:
+      operationId: rateLevel
+      tags: [levels]
+      summary: Rate a community level (1-5 stars)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateInput"
+      responses:
+        "200":
+          description: Rating submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ── Sessions ──────────────────────────────────────────────────────────────
+  /sessions/sync:
+    post:
+      operationId: syncGameSession
+      tags: [sessions]
+      summary: Sync game progress (coins, level completions) from client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionSyncInput"
+      responses:
+        "200":
+          description: Session synced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: ["string", "null"]
+
+    # ── Auth ──────────────────────────────────────────────────────────────
+    RegisterInput:
+      type: object
+      required: [nickname, password]
+      properties:
+        nickname:
+          type: string
+          minLength: 2
+          maxLength: 20
+        password:
+          type: string
+          minLength: 4
+
+    LoginInput:
+      type: object
+      required: [nickname, password]
+      properties:
+        nickname:
+          type: string
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [user, token]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        token:
+          type: string
+
+    UserProfile:
+      type: object
+      required: [id, nickname, coins, boxes, rankPoints, rankTier, battlePassTier, isPremium, equippedSkin, equippedMap, createdAt]
+      properties:
+        id:
+          type: integer
+        nickname:
+          type: string
+        coins:
+          type: integer
+        boxes:
+          type: integer
+        rankPoints:
+          type: integer
+        rankTier:
+          type: string
+        battlePassTier:
+          type: integer
+        isPremium:
+          type: boolean
+        equippedSkin:
+          type: string
+        equippedMap:
+          type: string
+        createdAt:
+          type: string
+
+    UserStats:
+      type: object
+      required: [totalGames, wins, losses, winRate, bestRankPoints, totalCoinsEarned, levelsCreated, levelsPlayed]
+      properties:
+        totalGames:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        winRate:
+          type: number
+        bestRankPoints:
+          type: integer
+        totalCoinsEarned:
+          type: integer
+        levelsCreated:
+          type: integer
+        levelsPlayed:
+          type: integer
+
+    # ── Friends ──────────────────────────────────────────────────────────
+    FriendEntry:
+      type: object
+      required: [id, userId, nickname, rankTier, rankPoints, status, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        nickname:
+          type: string
+        rankTier:
+          type: string
+        rankPoints:
+          type: integer
+        status:
+          type: string
+        createdAt:
+          type: string
+
+    FriendRequestInput:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+
+    FriendActionInput:
+      type: object
+      required: [requestId]
+      properties:
+        requestId:
+          type: integer
+
+    MetPlayer:
+      type: object
+      required: [userId, nickname, rankTier, metAt, isFriend]
+      properties:
+        userId:
+          type: integer
+        nickname:
+          type: string
+        rankTier:
+          type: string
+        metAt:
+          type: string
+        isFriend:
+          type: boolean
+
+    # ── Battle Pass ───────────────────────────────────────────────────────
+    BattlePassStatus:
+      type: object
+      required: [season, seasonName, currentTier, maxTier, xp, xpToNext, isPremium, premiumCost, endsAt]
+      properties:
+        season:
+          type: integer
+        seasonName:
+          type: string
+        currentTier:
+          type: integer
+        maxTier:
+          type: integer
+        xp:
+          type: integer
+        xpToNext:
+          type: integer
+        isPremium:
+          type: boolean
+        premiumCost:
+          type: integer
+        endsAt:
+          type: string
+        claimedTiers:
+          type: array
+          items:
+            type: integer
+
+    BattlePassTier:
+      type: object
+      required: [tier, freeReward, premiumReward]
+      properties:
+        tier:
+          type: integer
+        xpRequired:
+          type: integer
+        freeReward:
+          $ref: "#/components/schemas/PassReward"
+        premiumReward:
+          $ref: "#/components/schemas/PassReward"
+
+    PassReward:
+      type: object
+      required: [type, amount]
+      properties:
+        type:
+          type: string
+        amount:
+          type: integer
+        itemId:
+          type: ["string", "null"]
+        itemName:
+          type: ["string", "null"]
+
+    ClaimResult:
+      type: object
+      required: [reward, newCoins, newBoxes]
+      properties:
+        reward:
+          $ref: "#/components/schemas/PassReward"
+        newCoins:
+          type: integer
+        newBoxes:
+          type: integer
+        unlockedItem:
+          type: ["string", "null"]
+
+    # ── Rank ─────────────────────────────────────────────────────────────
+    LeaderboardEntry:
+      type: object
+      required: [rank, userId, nickname, rankPoints, rankTier, wins, losses]
+      properties:
+        rank:
+          type: integer
+        userId:
+          type: integer
+        nickname:
+          type: string
+        rankPoints:
+          type: integer
+        rankTier:
+          type: string
+        wins:
+          type: integer
+        losses:
+          type: integer
+
+    RankInfo:
+      type: object
+      required: [rankPoints, rankTier, wins, losses, globalRank, pointsToNext, pointsToPromotion]
+      properties:
+        rankPoints:
+          type: integer
+        rankTier:
+          type: string
+        wins:
+          type: integer
+        losses:
+          type: integer
+        globalRank:
+          type: integer
+        pointsToNext:
+          type: integer
+        pointsToPromotion:
+          type: ["integer", "null"]
+
+    MatchResultInput:
+      type: object
+      required: [won, opponentType, levelIndex]
+      properties:
+        won:
+          type: boolean
+        opponentType:
+          type: string
+          enum: [ai, human]
+        opponentNickname:
+          type: ["string", "null"]
+        levelIndex:
+          type: integer
+        duration:
+          type: integer
+
+    MatchResult:
+      type: object
+      required: [pointsChange, newRankPoints, newRankTier, xpGained, newBattlePassTier]
+      properties:
+        pointsChange:
+          type: integer
+        newRankPoints:
+          type: integer
+        newRankTier:
+          type: string
+        xpGained:
+          type: integer
+        newBattlePassTier:
+          type: integer
+        promoted:
+          type: boolean
+        demoted:
+          type: boolean
+
+    MatchHistoryEntry:
+      type: object
+      required: [id, won, opponentType, opponentNickname, pointsChange, rankTierAfter, playedAt]
+      properties:
+        id:
+          type: integer
+        won:
+          type: boolean
+        opponentType:
+          type: string
+        opponentNickname:
+          type: string
+        pointsChange:
+          type: integer
+        rankTierAfter:
+          type: string
+        playedAt:
+          type: string
+
+    # ── Shop ─────────────────────────────────────────────────────────────
+    ShopItem:
+      type: object
+      required: [id, type, name, description, price, isPremiumOnly, emoji]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [skin, map]
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: integer
+        isPremiumOnly:
+          type: boolean
+        emoji:
+          type: string
+        rarity:
+          type: string
+
+    BuyInput:
+      type: object
+      required: [itemId]
+      properties:
+        itemId:
+          type: string
+
+    EquipInput:
+      type: object
+      required: [itemId, itemType]
+      properties:
+        itemId:
+          type: string
+        itemType:
+          type: string
+          enum: [skin, map]
+
+    Inventory:
+      type: object
+      required: [ownedSkins, ownedMaps, equippedSkin, equippedMap, coins, boxes]
+      properties:
+        ownedSkins:
+          type: array
+          items:
+            type: string
+        ownedMaps:
+          type: array
+          items:
+            type: string
+        equippedSkin:
+          type: string
+        equippedMap:
+          type: string
+        coins:
+          type: integer
+        boxes:
+          type: integer
+
+    BoxOpenResult:
+      type: object
+      required: [item, newBoxes]
+      properties:
+        item:
+          $ref: "#/components/schemas/ShopItem"
+        newBoxes:
+          type: integer
+
+    # ── Levels ────────────────────────────────────────────────────────────
+    Level:
+      type: object
+      required: [id, title, authorId, authorNickname, difficulty, playCount, rating, ratingCount, data, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        authorId:
+          type: integer
+        authorNickname:
+          type: string
+        difficulty:
+          type: string
+          enum: [easy, medium, hard, extreme]
+        playCount:
+          type: integer
+        rating:
+          type: number
+        ratingCount:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LevelData"
+        createdAt:
+          type: string
+
+    LevelData:
+      type: object
+      required: [gridSize, arrows]
+      properties:
+        gridSize:
+          type: integer
+        mapId:
+          type: string
+        arrows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArrowDef"
+        theme:
+          type: string
+
+    ArrowDef:
+      type: object
+      required: [x, z, dir]
+      properties:
+        x:
+          type: number
+        z:
+          type: number
+        dir:
+          type: string
+        color:
+          type: string
+
+    LevelInput:
+      type: object
+      required: [title, difficulty, data]
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 50
+        difficulty:
+          type: string
+          enum: [easy, medium, hard, extreme]
+        data:
+          $ref: "#/components/schemas/LevelData"
+
+    LevelUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 50
+        difficulty:
+          type: string
+          enum: [easy, medium, hard, extreme]
+        data:
+          $ref: "#/components/schemas/LevelData"
+
+    RateInput:
+      type: object
+      required: [stars]
+      properties:
+        stars:
+          type: integer
+          minimum: 1
+          maximum: 5
+
+    # ── Sessions ─────────────────────────────────────────────────────────
+    SessionSyncInput:
+      type: object
+      required: [coins, completedLevels]
+      properties:
+        coins:
+          type: integer
+        completedLevels:
+          type: array
+          items:
+            type: integer
+        ownedSkins:
+          type: array
+          items:
+            type: string
+        ownedMaps:
+          type: array
+          items:
+            type: string
+        equippedSkin:
+          type: string
+        equippedMap:
+          type: string

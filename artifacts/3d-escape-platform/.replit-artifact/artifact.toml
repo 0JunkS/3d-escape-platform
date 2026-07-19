@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "3D Escape Platform"
+version = "1.0.0"
+id = "artifacts/3d-escape-platform"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19513
+
+[services.development]
+run = "pnpm --filter @workspace/3d-escape-platform run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/3d-escape-platform", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/3d-escape-platform/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19513"
+BASE_PATH = "/"

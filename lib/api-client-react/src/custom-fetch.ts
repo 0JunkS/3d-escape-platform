@@ -16,7 +16,22 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 // ---------------------------------------------------------------------------
 
 let _baseUrl: string | null = null;
-let _authTokenGetter: AuthTokenGetter | null = null;
+let _authTokenGetter: AuthTokenGetter | null = () => {
+  if (typeof window !== "undefined" && window.localStorage) {
+    return window.localStorage.getItem("escape_token");
+  }
+  return null;
+};
+
+export function setAuthToken(token: string | null): void {
+  if (typeof window !== "undefined" && window.localStorage) {
+    if (token) {
+      window.localStorage.setItem("escape_token", token);
+    } else {
+      window.localStorage.removeItem("escape_token");
+    }
+  }
+}
 
 /**
  * Set a base URL that is prepended to every relative request URL
